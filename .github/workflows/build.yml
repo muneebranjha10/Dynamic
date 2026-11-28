@@ -1,0 +1,44 @@
+name: Build signed APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Compile and sign
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          SDK="$ANDROID_HOME"
+          BT="$SDK/build-tools/35.0.0"
+          JAR="$SDK/platforms/android-35/android.jar"
+          mkdir -p out/stubs out/classes out/dex
+          javac --release 8 -d out/stubs $(find stubs -name '*.java')
+          javac --release 8 -classpath "$JAR:out/stubs" -d out/classes $(find src -name '*.java')
+          jar cf out/classes.jar -C out/classes .
+          "$BT/d8" --lib "$JAR" --classpath out/stubs --min-api 28 --output out/dex out/classes.jar
+          "$BT/aapt2" link -I "$JAR" --manifest AndroidManifest.xml -A assets -o out/unsigned.apk
+          (cd out/dex && zip -q -j ../unsigned.apk classes*.dex)
+          "$BT/zipalign" -f 4 out/unsigned.apk out/aligned.apk
+          keytool -genkeypair -keystore out/debug.jks -storepass android -keypass android -alias androiddebugkey -dname 'CN=Android Debug,O=Android,C=US' -keyalg RSA -keysize 2048 -validity 10000
+          "$BT/apksigner" sign --ks out/debug.jks --ks-pass pass:android --key-pass pass:android --out out/DynamicIsland.apk out/aligned.apk
+          "$BT/apksigner" verify --verbose out/DynamicIsland.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DynamicIsland
+          path: out/DynamicIsland.apk
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v0.1.0 out/DynamicIsland.apk --title 'Dynamic Island UI v0.1.0' --notes 'Phase 1 preview. LSPosed scope: Settings. No actual Dynamic Island integration yet. Test build.' --prerelease

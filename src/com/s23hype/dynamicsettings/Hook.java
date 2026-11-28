@@ -1,0 +1,52 @@
+package com.s23hype.dynamicsettings;
+import android.app.Activity;
+import android.app.Dialog;
+import android.content.Context;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
+import java.lang.reflect.Proxy;
+import de.robv.android.xposed.*;
+import de.robv.android.xposed.callbacks.XC_LoadPackage;
+public final class Hook implements IXposedHookLoadPackage {
+ public void handleLoadPackage(XC_LoadPackage.LoadPackageParam p) {
+  if(!"com.android.settings".equals(p.packageName)||!"com.android.settings".equals(p.processName))return;
+  try{
+   Class<?> display=Class.forName("com.android.settings.DisplaySettings",false,p.classLoader);
+   XposedBridge.hookAllMethods(display,"onResume",new XC_MethodHook(){
+    @Override protected void afterHookedMethod(MethodHookParam h){try{inject(h.thisObject,p.classLoader);}catch(Throwable t){XposedBridge.log("DynamicSettings: "+t);}}
+   });
+  }catch(Throwable t){XposedBridge.log("DynamicSettings: "+t);}
+ }
+ private static void inject(Object fragment,ClassLoader loader)throws Exception{
+  Object screen=fragment.getClass().getMethod("getPreferenceScreen").invoke(fragment);
+  if(screen==null)return;
+  if(screen.getClass().getMethod("findPreference",CharSequence.class).invoke(screen,"s23hype_dynamic_island")!=null)return;
+  Activity activity=(Activity)fragment.getClass().getMethod("getActivity").invoke(fragment);
+  if(activity==null||activity.isFinishing())return;
+  Class<?> pref=Class.forName("androidx.preference.Preference",false,loader);
+  Object row=pref.getConstructor(Context.class).newInstance(activity);
+  pref.getMethod("setKey",String.class).invoke(row,"s23hype_dynamic_island");
+  pref.getMethod("setTitle",CharSequence.class).invoke(row,"Dynamic Island");
+  pref.getMethod("setOrder",int.class).invoke(row,10000);
+  Class<?> listener=Class.forName("androidx.preference.Preference$OnPreferenceClickListener",false,loader);
+  Object proxy=Proxy.newProxyInstance(loader,new Class<?>[]{listener},(obj,method,args)->{
+   if("onPreferenceClick".equals(method.getName())){try{open(activity);}catch(Throwable t){XposedBridge.log("DynamicSettings page: "+t);}return true;}
+   if("hashCode".equals(method.getName()))return System.identityHashCode(obj);
+   if("equals".equals(method.getName()))return obj==args[0];
+   return "Dynamic Island";
+  });
+  pref.getMethod("setOnPreferenceClickListener",listener).invoke(row,proxy);
+  screen.getClass().getMethod("addPreference",pref).invoke(screen,row);
+  XposedBridge.log("DynamicSettings: injected Display preference");
+ }
+ private static void open(Activity a){
+  Dialog d=new Dialog(a,android.R.style.Theme_Material_NoActionBar);
+  d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+  d.setContentView(new IslandPage(a,()->d.dismiss()).view());
+  Window w=d.getWindow();
+  if(w!=null){w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);w.setStatusBarColor(0xff10091e);w.setNavigationBarColor(0xff15143b);}
+  d.show();
+  if(w!=null)w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT);
+ }
+}
