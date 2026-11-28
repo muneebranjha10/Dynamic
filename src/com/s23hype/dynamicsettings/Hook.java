@@ -46,18 +46,48 @@ public final class Hook implements IXposedHookLoadPackage {
   PageDialog d=new PageDialog(a,dark);d.open();
  }
  private static final class PageDialog extends Dialog {
-  final Activity owner; final boolean dark; android.view.View content; boolean closing;
+  final Activity owner; final boolean dark;
+  android.view.View content; android.widget.ImageView backdrop;
+  android.graphics.Bitmap snapshot;
+  FocusTransition transition;
+  boolean closing, disposed;
   PageDialog(Activity a,boolean dark){super(a,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);owner=a;this.dark=dark;}
+  private android.graphics.Bitmap capture(){
+   if(android.os.Build.VERSION.SDK_INT<31)return null;
+   android.view.View source=owner.getWindow().getDecorView();
+   int w=source.getWidth(),h=source.getHeight();
+   if(w<=0||h<=0)return null;
+   // In-memory, half-resolution capture of this Settings window only.
+   // No screenshots, storage, media permission, or network access.
+   android.graphics.Bitmap bmp=null;
+   try{
+    float scale=Math.min(.5f,900f/Math.max(w,h));
+    bmp=android.graphics.Bitmap.createBitmap(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)),android.graphics.Bitmap.Config.ARGB_8888);
+    android.graphics.Canvas canvas=new android.graphics.Canvas(bmp);
+    canvas.drawColor(dark?0xff000000:0xfff2f2f7);
+    canvas.scale(bmp.getWidth()/(float)w,bmp.getHeight()/(float)h);
+    source.draw(canvas);
+    return bmp;
+   }catch(Throwable error){if(bmp!=null)bmp.recycle();return null;}
+  }
   void open(){
    requestWindowFeature(Window.FEATURE_NO_TITLE);
    IslandPage page=new IslandPage(owner,()->dismiss());
-   android.widget.FrameLayout frame=new android.widget.FrameLayout(owner);frame.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+   android.widget.FrameLayout frame=new android.widget.FrameLayout(owner);
+   frame.setBackgroundColor(android.graphics.Color.TRANSPARENT);frame.setClipChildren(false);
+   snapshot=capture();
+   backdrop=new android.widget.ImageView(owner);
+   backdrop.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+   backdrop.setScaleType(android.widget.ImageView.ScaleType.FIT_XY);
+   if(snapshot!=null)backdrop.setImageBitmap(snapshot);else backdrop.setVisibility(android.view.View.GONE);
+   frame.addView(backdrop,new android.widget.FrameLayout.LayoutParams(-1,-1));
    content=page.view();frame.addView(content,new android.widget.FrameLayout.LayoutParams(-1,-1));
+   transition=new FocusTransition(content,backdrop,snapshot!=null);
    setContentView(frame);Window w=getWindow();
    if(w!=null){
     w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
     w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND|WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS|WindowManager.LayoutParams.FLAG_FULLSCREEN);
-    w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+    w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS|WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED);
     w.setWindowAnimations(0);w.setStatusBarColor(android.graphics.Color.TRANSPARENT);w.setNavigationBarColor(android.graphics.Color.TRANSPARENT);
     if(android.os.Build.VERSION.SDK_INT>=29){w.setStatusBarContrastEnforced(false);w.setNavigationBarContrastEnforced(false);}
     if(android.os.Build.VERSION.SDK_INT>=30){
@@ -66,32 +96,38 @@ public final class Hook implements IXposedHookLoadPackage {
       android.graphics.Insets bars=insets.getInsets(android.view.WindowInsets.Type.systemBars()|android.view.WindowInsets.Type.displayCutout());
       v.setPadding(bars.left,bars.top,bars.right,bars.bottom);return insets;
      });
-    }else{w.setStatusBarColor(page.bg);w.setNavigationBarColor(page.bg);}
-    if(android.os.Build.VERSION.SDK_INT>=30){
      android.view.WindowInsetsController controller=w.getInsetsController();
      if(controller!=null){int mask=android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;controller.setSystemBarsAppearance(dark?0:mask,mask);}
-    }else w.getDecorView().setSystemUiVisibility(dark?0:android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+    }else{
+     w.setStatusBarColor(page.bg);w.setNavigationBarColor(page.bg);
+     w.getDecorView().setSystemUiVisibility(dark?0:android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+    }
    }
-   content.setAlpha(0f);show();
+   setOnDismissListener(dialog->dispose());
+   transition.prepare();show();
    if(w!=null){w.setLayout(-1,-1);w.setWindowAnimations(0);}
    content.requestApplyInsets();
    content.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener(){
     @Override public boolean onPreDraw(){
      if(content.getViewTreeObserver().isAlive())content.getViewTreeObserver().removeOnPreDrawListener(this);
-     if(closing||!isShowing())return true;
-     if(!android.animation.ValueAnimator.areAnimatorsEnabled()){content.setAlpha(1f);return true;}
-     content.setTranslationX(content.getWidth()*.16f);
-     content.animate().alpha(1f).translationX(0f).setDuration(330).setInterpolator(new android.view.animation.PathInterpolator(.2f,0,0,1)).withLayer().start();return true;
+     if(!closing&&isShowing())transition.open();
+     return true;
     }
    });
   }
   @Override public void onBackPressed(){dismiss();}
   @Override public void dismiss(){
    if(closing)return;
-   if(content==null||!isShowing()||owner.isFinishing()||owner.isDestroyed()||!android.animation.ValueAnimator.areAnimatorsEnabled()){super.dismiss();return;}
-   closing=true;content.animate().cancel();
-   content.animate().translationX(content.getWidth()*.18f).alpha(0f).setDuration(260).setInterpolator(new android.view.animation.PathInterpolator(.3f,0,.8f,.15f)).withLayer().withEndAction(()->finishDismiss()).start();
+   if(transition==null||!isShowing()||owner.isFinishing()||owner.isDestroyed()){finishDismiss();return;}
+   closing=true;transition.close(()->finishDismiss());
   }
-  private void finishDismiss(){super.dismiss();}
+  private void finishDismiss(){dispose();super.dismiss();}
+  private void dispose(){
+   if(disposed)return;disposed=true;
+   if(transition!=null)transition.dispose();
+   if(backdrop!=null)backdrop.setImageDrawable(null);
+   // Let GC release the bitmap after the render thread drops its reference.
+   snapshot=null;
+  }
  }
 }

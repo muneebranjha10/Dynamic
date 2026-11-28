@@ -48,5 +48,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.3.0 >/dev/null 2>&1 && gh release upload v0.3.0 out/DynamicIsland.apk --clobber && exit 0
-          gh release create v0.3.0 out/DynamicIsland.apk --title 'Dynamic Island UI v0.3.0' --notes 'Motion smoothness-inspired One UI header, grouped native-style controls, and explicit animated enter/exit transitions. UI-only test. Uninstall previous test APK if signature differs.' --prerelease
+          gh release view v0.4.0 >/dev/null 2>&1 && gh release upload v0.4.0 out/DynamicIsland.apk --clobber && exit 0
+          gh release create v0.4.0 out/DynamicIsland.apk --title 'Dynamic Island UI v0.4.0' --notes 'Cinematic GPU rack-focus opening and reverse closing, with Settings backdrop defocus and light/dark adaptive UI. Android 12+ hardware blur; fade fallback. UI-only test. Uninstall previous test APK if signature differs.' --prerelease

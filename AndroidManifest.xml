@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.s23hype.dynamicsettings" android:versionCode="3" android:versionName="0.3.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.s23hype.dynamicsettings" android:versionCode="4" android:versionName="0.4.0">
 <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="34"/>
 <application android:label="Dynamic Island" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false">
 <meta-data android:name="xposedmodule" android:value="true"/>
