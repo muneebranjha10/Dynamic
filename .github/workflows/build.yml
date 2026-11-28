@@ -14,6 +14,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: android-actions/setup-android@v3
       - name: Compile and sign
         shell: bash
         run: |
@@ -24,9 +25,10 @@ jobs:
           JAR="$SDK/platforms/android-35/android.jar"
           mkdir -p out/stubs out/classes out/dex
           javac --release 8 -d out/stubs $(find stubs -name '*.java')
+          jar cf out/stubs.jar -C out/stubs .
           javac --release 8 -classpath "$JAR:out/stubs" -d out/classes $(find src -name '*.java')
           jar cf out/classes.jar -C out/classes .
-          "$BT/d8" --lib "$JAR" --classpath out/stubs --min-api 28 --output out/dex out/classes.jar
+          "$BT/d8" --lib "$JAR" --classpath out/stubs.jar --min-api 28 --output out/dex out/classes.jar
           "$BT/aapt2" link -I "$JAR" --manifest AndroidManifest.xml -A assets -o out/unsigned.apk
           (cd out/dex && zip -q -j ../unsigned.apk classes*.dex)
           "$BT/zipalign" -f 4 out/unsigned.apk out/aligned.apk
@@ -41,4 +43,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          gh release view v0.1.0 >/dev/null 2>&1 && gh release upload v0.1.0 out/DynamicIsland.apk --clobber && exit 0
           gh release create v0.1.0 out/DynamicIsland.apk --title 'Dynamic Island UI v0.1.0' --notes 'Phase 1 preview. LSPosed scope: Settings. No actual Dynamic Island integration yet. Test build.' --prerelease
