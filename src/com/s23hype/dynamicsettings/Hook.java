@@ -67,16 +67,22 @@ public final class Hook implements IXposedHookLoadPackage {
       v.setPadding(bars.left,bars.top,bars.right,bars.bottom);return insets;
      });
     }else{w.setStatusBarColor(page.bg);w.setNavigationBarColor(page.bg);}
-    w.getDecorView().setSystemUiVisibility(dark?0:android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+    if(android.os.Build.VERSION.SDK_INT>=30){
+     android.view.WindowInsetsController controller=w.getInsetsController();
+     if(controller!=null){int mask=android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;controller.setSystemBarsAppearance(dark?0:mask,mask);}
+    }else w.getDecorView().setSystemUiVisibility(dark?0:android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
    }
    content.setAlpha(0f);show();
    if(w!=null){w.setLayout(-1,-1);w.setWindowAnimations(0);}
    content.requestApplyInsets();
-   content.post(()->{
-    if(closing||!isShowing())return;
-    if(!android.animation.ValueAnimator.areAnimatorsEnabled()){content.setAlpha(1f);return;}
-    content.setTranslationX(content.getWidth()*.16f);
-    content.animate().alpha(1f).translationX(0f).setDuration(330).setInterpolator(new android.view.animation.PathInterpolator(.2f,0,0,1)).withLayer().start();
+   content.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener(){
+    @Override public boolean onPreDraw(){
+     if(content.getViewTreeObserver().isAlive())content.getViewTreeObserver().removeOnPreDrawListener(this);
+     if(closing||!isShowing())return true;
+     if(!android.animation.ValueAnimator.areAnimatorsEnabled()){content.setAlpha(1f);return true;}
+     content.setTranslationX(content.getWidth()*.16f);
+     content.animate().alpha(1f).translationX(0f).setDuration(330).setInterpolator(new android.view.animation.PathInterpolator(.2f,0,0,1)).withLayer().start();return true;
+    }
    });
   }
   @Override public void onBackPressed(){dismiss();}
