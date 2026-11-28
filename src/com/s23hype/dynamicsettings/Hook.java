@@ -41,14 +41,51 @@ public final class Hook implements IXposedHookLoadPackage {
   XposedBridge.log("DynamicSettings: injected Display preference");
  }
  private static void open(Activity a){
+  if(a.isFinishing()||a.isDestroyed())return;
   boolean dark=(a.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)==android.content.res.Configuration.UI_MODE_NIGHT_YES;
-  Dialog d=new Dialog(a,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
-  d.requestWindowFeature(Window.FEATURE_NO_TITLE);
-  IslandPage page=new IslandPage(a,()->d.dismiss());
-  d.setContentView(page.view());
-  Window w=d.getWindow();
-  if(w!=null){w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);w.setStatusBarColor(page.bg);w.setNavigationBarColor(page.bg);w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(page.bg));w.getDecorView().setSystemUiVisibility(page.dark?0:android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);}
-  d.show();
-  if(w!=null)w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT);
+  PageDialog d=new PageDialog(a,dark);d.open();
+ }
+ private static final class PageDialog extends Dialog {
+  final Activity owner; final boolean dark; android.view.View content; boolean closing;
+  PageDialog(Activity a,boolean dark){super(a,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);owner=a;this.dark=dark;}
+  void open(){
+   requestWindowFeature(Window.FEATURE_NO_TITLE);
+   IslandPage page=new IslandPage(owner,()->dismiss());
+   android.widget.FrameLayout frame=new android.widget.FrameLayout(owner);frame.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+   content=page.view();frame.addView(content,new android.widget.FrameLayout.LayoutParams(-1,-1));
+   setContentView(frame);Window w=getWindow();
+   if(w!=null){
+    w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
+    w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND|WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS|WindowManager.LayoutParams.FLAG_FULLSCREEN);
+    w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+    w.setWindowAnimations(0);w.setStatusBarColor(android.graphics.Color.TRANSPARENT);w.setNavigationBarColor(android.graphics.Color.TRANSPARENT);
+    if(android.os.Build.VERSION.SDK_INT>=29){w.setStatusBarContrastEnforced(false);w.setNavigationBarContrastEnforced(false);}
+    if(android.os.Build.VERSION.SDK_INT>=30){
+     w.setDecorFitsSystemWindows(false);
+     content.setOnApplyWindowInsetsListener((v,insets)->{
+      android.graphics.Insets bars=insets.getInsets(android.view.WindowInsets.Type.systemBars()|android.view.WindowInsets.Type.displayCutout());
+      v.setPadding(bars.left,bars.top,bars.right,bars.bottom);return insets;
+     });
+    }else{w.setStatusBarColor(page.bg);w.setNavigationBarColor(page.bg);}
+    w.getDecorView().setSystemUiVisibility(dark?0:android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+   }
+   content.setAlpha(0f);show();
+   if(w!=null){w.setLayout(-1,-1);w.setWindowAnimations(0);}
+   content.requestApplyInsets();
+   content.post(()->{
+    if(closing||!isShowing())return;
+    if(!android.animation.ValueAnimator.areAnimatorsEnabled()){content.setAlpha(1f);return;}
+    content.setTranslationX(content.getWidth()*.16f);
+    content.animate().alpha(1f).translationX(0f).setDuration(330).setInterpolator(new android.view.animation.PathInterpolator(.2f,0,0,1)).withLayer().start();
+   });
+  }
+  @Override public void onBackPressed(){dismiss();}
+  @Override public void dismiss(){
+   if(closing)return;
+   if(content==null||!isShowing()||owner.isFinishing()||owner.isDestroyed()||!android.animation.ValueAnimator.areAnimatorsEnabled()){super.dismiss();return;}
+   closing=true;content.animate().cancel();
+   content.animate().translationX(content.getWidth()*.18f).alpha(0f).setDuration(260).setInterpolator(new android.view.animation.PathInterpolator(.3f,0,.8f,.15f)).withLayer().withEndAction(()->finishDismiss()).start();
+  }
+  private void finishDismiss(){super.dismiss();}
  }
 }
