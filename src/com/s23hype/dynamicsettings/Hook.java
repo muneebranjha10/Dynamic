@@ -41,11 +41,13 @@ public final class Hook implements IXposedHookLoadPackage {
   XposedBridge.log("DynamicSettings: injected Display preference");
  }
  private static void open(Activity a){
-  Dialog d=new Dialog(a,android.R.style.Theme_Material_NoActionBar);
+  boolean dark=(a.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)==android.content.res.Configuration.UI_MODE_NIGHT_YES;
+  Dialog d=new Dialog(a,dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
   d.requestWindowFeature(Window.FEATURE_NO_TITLE);
-  d.setContentView(new IslandPage(a,()->d.dismiss()).view());
+  IslandPage page=new IslandPage(a,()->d.dismiss());
+  d.setContentView(page.view());
   Window w=d.getWindow();
-  if(w!=null){w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);w.setStatusBarColor(0xff10091e);w.setNavigationBarColor(0xff15143b);}
+  if(w!=null){w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);w.setStatusBarColor(page.bg);w.setNavigationBarColor(page.bg);w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(page.bg));w.getDecorView().setSystemUiVisibility(page.dark?0:android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);}
   d.show();
   if(w!=null)w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT);
  }
