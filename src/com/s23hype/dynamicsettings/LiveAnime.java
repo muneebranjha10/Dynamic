@@ -11,14 +11,16 @@ final class LiveAnime extends FrameLayout implements TextureView.SurfaceTextureL
  photo=new ImageView(c);photo.setScaleType(ImageView.ScaleType.CENTER_CROP);addView(photo,new FrameLayout.LayoutParams(-1,-1));
  texture=new TextureView(c);texture.setOpaque(false);texture.setSurfaceTextureListener(this);addView(texture,new FrameLayout.LayoutParams(-1,-1));
  setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);}
- void bindGlass(ImageView image){glasses.add(image);if(Build.VERSION.SDK_INT>=31)try{float r=8*getResources().getDisplayMetrics().density;image.setRenderEffect(RenderEffect.createBlurEffect(r,r,Shader.TileMode.CLAMP));}catch(Throwable ignored){}}
+ void bindGlass(ImageView image){glasses.add(image);image.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if(l!=ol||t!=ot||r!=or||b!=ob)scheduleGlass();});if(Build.VERSION.SDK_INT>=31)try{float r=13*getResources().getDisplayMetrics().density;image.setRenderEffect(RenderEffect.createBlurEffect(r,r,Shader.TileMode.CLAMP));}catch(Throwable ignored){}}
+ private final Runnable resample=()->refreshGlass();
+ private void scheduleGlass(){removeCallbacks(resample);post(resample);}
  void refreshGlass(){if(!isAttachedToWindow())return;if("photo".equals(kind))samplePhoto();else if(texture.isAvailable())try{Bitmap b=texture.getBitmap(144,144);if(b!=null)sample(b);}catch(Exception ignored){}}
  void setTheme(Uri newUri,String type){uri=newUri;kind=type;int g=++generation;release();photo.setImageDrawable(null);for(ImageView v:glasses)v.setImageDrawable(null);
  if(uri!=null&&"photo".equals(kind)){
  texture.setVisibility(GONE);photo.setVisibility(VISIBLE);
  new Thread(()->{try{Bitmap b=ImageDecoder.decodeBitmap(ImageDecoder.createSource(getContext().getContentResolver(),newUri),(d,i,s)->{
  int w=i.getSize().getWidth(),h=i.getSize().getHeight();float f=Math.min(1f,2200f/Math.max(w,h));d.setTargetSize(Math.max(1,(int)(w*f)),Math.max(1,(int)(h*f)));d.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);});
- post(()->{if(g==generation&&isAttachedToWindow()){photo.setImageBitmap(b);post(()->samplePhoto());}});}catch(Exception ignored){} },"DynamicPhoto").start();
+ post(()->{if(g==generation&&isAttachedToWindow()){photo.setImageBitmap(b);scheduleGlass();}});}catch(Exception ignored){} },"DynamicPhoto").start();
  }else{photo.setVisibility(GONE);texture.setVisibility(VISIBLE);if(texture.isAvailable())open(texture.getSurfaceTexture());}}
  @Override public void onSurfaceTextureAvailable(SurfaceTexture t,int w,int h){if(!"photo".equals(kind))open(t);}
  private void open(SurfaceTexture t){if(t==null)return;release();surface=new Surface(t);
@@ -46,12 +48,15 @@ final class LiveAnime extends FrameLayout implements TextureView.SurfaceTextureL
   int y=Math.max(0,Math.min(b.getHeight()-1,(q[1]-p[1])*b.getHeight()/getHeight()));
   int w=Math.max(1,Math.min(b.getWidth()-x,glass.getWidth()*b.getWidth()/getWidth()));
   int h=Math.max(1,Math.min(b.getHeight()-y,glass.getHeight()*b.getHeight()/getHeight()));
-  glass.setImageBitmap(Bitmap.createBitmap(b,x,y,w,h));
+  Bitmap crop=Bitmap.createBitmap(b,x,y,w,h);glass.setImageBitmap(crop);
+  int rgb=b.getPixel(Math.min(b.getWidth()-1,x+w/2),Math.min(b.getHeight()-1,y+h/2));float lum=(.2126f*Color.red(rgb)+.7152f*Color.green(rgb)+.0722f*Color.blue(rgb))/255f;
+  // Local contrast correction keeps white labels readable on bright wallpaper.
+  int shade=Math.round(22+lum*75);glass.setColorFilter(Color.argb(shade,0,0,0),PorterDuff.Mode.SRC_ATOP);
  }
  }
  @Override public void onVisibilityAggregated(boolean v){super.onVisibilityAggregated(v);visible=v;updatePlayback();}
  @Override protected void onWindowVisibilityChanged(int v){super.onWindowVisibilityChanged(v);updatePlayback();}
  private void updatePlayback(){if(player==null||!prepared)return;try{boolean play=visible&&isShown()&&getWindowVisibility()==VISIBLE&&ValueAnimator.areAnimatorsEnabled();if(play&&!player.isPlaying())player.start();else if(!play&&player.isPlaying())player.pause();}catch(Exception ignored){}}
- @Override protected void onDetachedFromWindow(){generation++;release();for(ImageView v:glasses)v.setImageDrawable(null);photo.setImageDrawable(null);super.onDetachedFromWindow();}
+ @Override protected void onDetachedFromWindow(){removeCallbacks(resample);generation++;release();for(ImageView v:glasses)v.setImageDrawable(null);photo.setImageDrawable(null);super.onDetachedFromWindow();}
  private void release(){prepared=false;if(player!=null){try{player.release();}catch(Exception ignored){}player=null;}if(surface!=null){try{surface.release();}catch(Exception ignored){}surface=null;}}
 }
