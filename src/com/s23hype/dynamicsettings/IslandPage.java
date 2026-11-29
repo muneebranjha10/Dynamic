@@ -24,6 +24,10 @@ public final class IslandPage {
  private Phone classicPhone, activePhone;
  private TextView classicCaption, activeCaption;
  private IslandSwitch toggle;
+ private View previewCard;
+ private ValueAnimator modeBlur;
+ private int blurStep=-1;
+ private final android.graphics.RenderEffect[] modeEffects=new android.graphics.RenderEffect[13];
  IslandPage(Context context,Runnable exit){
   c=context; back=exit;
   dark=(c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
@@ -68,7 +72,7 @@ public final class IslandPage {
   body.addView(toolbar(null),new LinearLayout.LayoutParams(-1,dp(52)));
   LinearLayout inner=column();inner.setPadding(dp(12),0,dp(12),0);body.addView(inner,new LinearLayout.LayoutParams(-1,-2));
 
-  LinearLayout card=column();card.setBackground(rounded(surface,24));card.setPadding(dp(18),dp(22),dp(18),dp(16));inner.addView(card,new LinearLayout.LayoutParams(-1,-2));
+  LinearLayout card=column();previewCard=card;card.setBackground(rounded(surface,24));card.setPadding(dp(18),dp(22),dp(18),dp(16));inner.addView(card,new LinearLayout.LayoutParams(-1,-2));
   LinearLayout modes=new LinearLayout(c);modes.setGravity(Gravity.CENTER);card.addView(modes,new LinearLayout.LayoutParams(-1,-2));
   LinearLayout l=column(),r=column();l.setGravity(Gravity.CENTER);r.setGravity(Gravity.CENTER);
   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMarginEnd(dp(8));modes.addView(l,lp);
@@ -104,6 +108,10 @@ public final class IslandPage {
   scroll.addOnLayoutChangeListener((v,a,b,d,e,oa,ob,od,oe)->{
    if(e-b>0){int min=e-b+dp(118);if(body.getMinimumHeight()!=min)body.setMinimumHeight(min);}
   });
+  base.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
+   @Override public void onViewAttachedToWindow(View v){}
+   @Override public void onViewDetachedFromWindow(View v){if(modeBlur!=null)modeBlur.cancel();clearModeBlur();}
+  });
   refresh(false);return base;
  }
  private void choose(boolean value){if(always==value)return;always=value;prefs.edit().putBoolean("always_on",value).apply();refresh(true);}
@@ -111,7 +119,36 @@ public final class IslandPage {
   classic.update(!always);active.update(always);toggle.sync(animate);
   classicCaption.setTextColor(!always?accent:secondary);activeCaption.setTextColor(always?accent:secondary);
   classicPhone.selected=!always;activePhone.selected=always;classicPhone.invalidate();activePhone.invalidate();
-  if(animate){Phone p=always?activePhone:classicPhone;p.pulse();}
+  if(animate){Phone p=always?activePhone:classicPhone;p.pulse();animateModeBlur();}
+ }
+ private void animateModeBlur(){
+  if(previewCard==null||!ValueAnimator.areAnimatorsEnabled())return;
+  if(modeBlur!=null)modeBlur.cancel();
+  final boolean gpu=android.os.Build.VERSION.SDK_INT>=31&&previewCard.isHardwareAccelerated();
+  if(gpu){try{
+   for(int i=1;i<modeEffects.length;i++)if(modeEffects[i]==null){float radius=dp(17)*i/12f;modeEffects[i]=android.graphics.RenderEffect.createBlurEffect(radius,radius,android.graphics.Shader.TileMode.CLAMP);}
+  }catch(Throwable t){clearModeBlur();return;}}
+  modeBlur=ValueAnimator.ofFloat(0f,1f);modeBlur.setDuration(380);
+  modeBlur.setInterpolator(new android.view.animation.LinearInterpolator());
+  modeBlur.addUpdateListener(a->{
+   float t=(float)a.getAnimatedValue();
+   float peak=t<.28f?t/.28f:1f-(t-.28f)/.72f;
+   peak=Math.max(0f,Math.min(1f,peak));peak=peak*peak*(3-2*peak);
+   if(gpu){
+    int step=Math.round(peak*12);
+    if(step!=blurStep){try{previewCard.setRenderEffect(modeEffects[step]);blurStep=step;}catch(Throwable ignored){}}
+   }
+   previewCard.setAlpha(1f-.13f*peak);previewCard.setScaleX(1f-.012f*peak);previewCard.setScaleY(1f-.012f*peak);
+  });
+  modeBlur.addListener(new android.animation.AnimatorListenerAdapter(){
+   @Override public void onAnimationEnd(android.animation.Animator a){clearModeBlur();}
+  });
+  modeBlur.start();
+ }
+ private void clearModeBlur(){
+  if(previewCard==null)return;
+  if(android.os.Build.VERSION.SDK_INT>=31){try{previewCard.setRenderEffect(null);}catch(Throwable ignored){}}
+  blurStep=0;previewCard.setAlpha(1);previewCard.setScaleX(1);previewCard.setScaleY(1);
  }
  private final class ModeTile extends LinearLayout {
   final boolean pill;final TextView label;final Marker marker;
@@ -133,7 +170,7 @@ public final class IslandPage {
  private final class IslandSwitch extends View {
   final Paint p=new Paint(3);float progress=always?1:0;ValueAnimator anim;
   IslandSwitch(){super(c);setContentDescription("Always-On");setFocusable(true);setClickable(true);setOnClickListener(v->choose(!always));}
-  void sync(boolean animate){if(anim!=null)anim.cancel();float end=always?1:0;if(!animate||Math.abs(progress-end)<.001f){progress=end;invalidate();return;}anim=ValueAnimator.ofFloat(progress,end);anim.setDuration(210);anim.setInterpolator(new DecelerateInterpolator());anim.addUpdateListener(a->{progress=(float)a.getAnimatedValue();invalidate();});anim.start();sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);}
+  void sync(boolean animate){if(anim!=null)anim.cancel();float end=always?1:0;if(!animate||!ValueAnimator.areAnimatorsEnabled()||Math.abs(progress-end)<.001f){progress=end;invalidate();return;}anim=ValueAnimator.ofFloat(progress,end);anim.setDuration(210);anim.setInterpolator(new DecelerateInterpolator());anim.addUpdateListener(a->{progress=(float)a.getAnimatedValue();invalidate();});anim.start();sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);}
   int blend(int a,int b,float f){return Color.rgb(Math.round(Color.red(a)+(Color.red(b)-Color.red(a))*f),Math.round(Color.green(a)+(Color.green(b)-Color.green(a))*f),Math.round(Color.blue(a)+(Color.blue(b)-Color.blue(a))*f));}
   @Override protected void onDraw(Canvas cv){super.onDraw(cv);float w=dp(48),h=dp(26),x=(getWidth()-w)/2,y=(getHeight()-h)/2,r=h/2;
    p.setColor(blend(off,accent,progress));cv.drawRoundRect(new RectF(x,y,x+w,y+h),r,r,p);
@@ -145,7 +182,7 @@ public final class IslandPage {
  private final class Phone extends View {
   final Paint p=new Paint(3);final boolean pill;boolean selected;float pulse=0f;ValueAnimator animation;
   Phone(boolean pill){super(c);this.pill=pill;setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);}
-  void pulse(){if(animation!=null)animation.cancel();animation=ValueAnimator.ofFloat(0,1,0);animation.setDuration(540);animation.setInterpolator(new android.view.animation.PathInterpolator(.2f,0,.2f,1));animation.addUpdateListener(a->{pulse=(float)a.getAnimatedValue();invalidate();});animation.start();}
+  void pulse(){if(!ValueAnimator.areAnimatorsEnabled())return;if(animation!=null)animation.cancel();animation=ValueAnimator.ofFloat(0,1,0);animation.setDuration(540);animation.setInterpolator(new android.view.animation.PathInterpolator(.2f,0,.2f,1));animation.addUpdateListener(a->{pulse=(float)a.getAnimatedValue();invalidate();});animation.start();}
   @Override protected void onDetachedFromWindow(){if(animation!=null)animation.cancel();super.onDetachedFromWindow();}
   void color(int c){p.setShader(null);p.setStyle(Paint.Style.FILL);p.setColor(c);}
   void shape(Canvas cv,int color,float l,float t,float r,float b,float rad){color(color);cv.drawRoundRect(new RectF(l,t,r,b),rad,rad,p);}
