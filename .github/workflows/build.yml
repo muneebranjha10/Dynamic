@@ -48,5 +48,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.6.0 >/dev/null 2>&1 && gh release upload v0.6.0 out/DynamicIsland.apk --clobber && exit 0
-          gh release create v0.6.0 out/DynamicIsland.apk --title 'Dynamic Island UI v0.6.0' --notes 'Live muted anime loop from the supplied reference (KusArt), simple phone silhouettes, sliding translucent glass mode selector, GPU preview defocus. UI-only device test. Uninstall previous test APK if signature differs.' --prerelease
+          gh release view v0.7.0 >/dev/null 2>&1 && gh release upload v0.7.0 out/DynamicIsland.apk --clobber && exit 0
+          gh release create v0.7.0 out/DynamicIsland.apk --title 'Dynamic Island UI v0.7.0' --notes 'Full-page live wallpaper, custom photo/video picker with 600-second limit, persistent URI access, safe system-bar insets. UI-only test; uninstall previous UI APK if signature differs.' --prerelease

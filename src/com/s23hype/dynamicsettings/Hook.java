@@ -13,10 +13,22 @@ public final class Hook implements IXposedHookLoadPackage {
  private static final String KEY="s23hype_dynamic_island";
  private static final String ARG="com.s23hype.dynamicsettings.PAGE";
  private static final String DISPLAY="com.android.settings.DisplaySettings";
+ private static final java.util.WeakHashMap<Activity,java.lang.ref.WeakReference<IslandPage>> pages=new java.util.WeakHashMap<>();
  private static final String OVERLAY="com.s23hype.dynamicsettings.content";
  public void handleLoadPackage(XC_LoadPackage.LoadPackageParam p){
   if(!"com.android.settings".equals(p.packageName)||!"com.android.settings".equals(p.processName))return;
   try{
+   Class<?> host=Class.forName("com.android.settings.SubSettings",false,p.classLoader);
+   for(Class<?> k=host;k!=null&&Activity.class.isAssignableFrom(k);k=k.getSuperclass()){
+    XposedBridge.hookAllMethods(k,"onActivityResult",new XC_MethodHook(){
+     @Override protected void afterHookedMethod(MethodHookParam h){
+      try{if(h.args.length!=3||!(h.args[0] instanceof Integer)||((Integer)h.args[0])!=IslandPage.PICK_THEME)return;
+       java.lang.ref.WeakReference<IslandPage> ref=pages.get((Activity)h.thisObject);IslandPage page=ref==null?null:ref.get();
+       if(page!=null)page.result((Integer)h.args[0],(Integer)h.args[1],(android.content.Intent)h.args[2]);
+      }catch(Throwable t){XposedBridge.log("DynamicSettings picker: "+t);}
+     }
+    });
+   }
    Class<?> display=Class.forName(DISPLAY,false,p.classLoader);
    XposedBridge.hookAllMethods(display,"onResume",new XC_MethodHook(){
     @Override protected void afterHookedMethod(MethodHookParam h){
@@ -62,11 +74,13 @@ public final class Hook implements IXposedHookLoadPackage {
   int prior=root.getChildCount();
   root.addView(custom,new FrameLayout.LayoutParams(-1,-1));
   for(int i=0;i<prior;i++)root.getChildAt(i).setVisibility(View.INVISIBLE);
+  pages.put(a,new java.lang.ref.WeakReference<>(page));
   a.setTitle("Dynamic Island");
-  a.getWindow().setStatusBarColor(page.bg);a.getWindow().setNavigationBarColor(page.bg);
+  a.getWindow().setStatusBarColor(android.graphics.Color.TRANSPARENT);a.getWindow().setNavigationBarColor(android.graphics.Color.TRANSPARENT);
   if(android.os.Build.VERSION.SDK_INT>=30){
+   a.getWindow().setDecorFitsSystemWindows(false);custom.requestApplyInsets();
    android.view.WindowInsetsController c=a.getWindow().getInsetsController();
-   if(c!=null){int mask=android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;c.setSystemBarsAppearance(page.dark?0:mask,mask);}
+   if(c!=null){int mask=android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;c.setSystemBarsAppearance(0,mask);}
   }
   XposedBridge.log("DynamicSettings: native SubSettings page rendered");
  }

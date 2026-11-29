@@ -1,109 +1,44 @@
 package com.s23hype.dynamicsettings;
+import android.animation.ValueAnimator;import android.content.Context;import android.content.res.AssetFileDescriptor;
+import android.graphics.*;import android.graphics.drawable.GradientDrawable;import android.media.MediaPlayer;import android.net.Uri;import android.os.Build;import android.os.SystemClock;
+import android.view.*;import android.widget.*;
 
-import android.animation.ValueAnimator;
-import android.content.Context;
-import android.content.res.AssetFileDescriptor;
-import android.graphics.Bitmap;
-import android.graphics.Matrix;
-import android.graphics.RenderEffect;
-import android.graphics.Shader;
-import android.graphics.SurfaceTexture;
-import android.graphics.drawable.GradientDrawable;
-import android.media.MediaPlayer;
-import android.os.Build;
-import android.os.SystemClock;
-import android.view.Surface;
-import android.view.TextureView;
-import android.view.View;
-import android.widget.FrameLayout;
-import android.widget.ImageView;
-
-/** Local, muted video loop. No network, storage permission or background service. */
 final class LiveAnime extends FrameLayout implements TextureView.SurfaceTextureListener {
- private final TextureView texture;
- private MediaPlayer player;
- private Surface surface;
- private ImageView glass;
- private boolean prepared, visible=true;
- private long lastSample;
- private int vw=144,vh=256;
- LiveAnime(Context context){
-  super(context);
-  setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff090c1c,0xff142c55,0xff050710}));
-  texture=new TextureView(context);texture.setOpaque(false);
-  texture.setSurfaceTextureListener(this);
-  texture.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-  addView(texture,new FrameLayout.LayoutParams(-1,-1));
- }
- void bindGlass(ImageView image){
-  glass=image;
-  if(Build.VERSION.SDK_INT>=31)try{
-   float r=11*getResources().getDisplayMetrics().density;
-   image.setRenderEffect(RenderEffect.createBlurEffect(r,r,Shader.TileMode.CLAMP));
-  }catch(Throwable ignored){}
- }
- @Override public void onSurfaceTextureAvailable(SurfaceTexture t,int w,int h){
-  release();
-  surface=new Surface(t);
-  try{
-   Context module=getContext().getPackageName().equals("com.s23hype.dynamicsettings")?getContext():getContext().createPackageContext("com.s23hype.dynamicsettings",0);
-   player=new MediaPlayer();final MediaPlayer local=player;
-   try(AssetFileDescriptor fd=module.getAssets().openFd("anime_loop.mp4")){
-    local.setDataSource(fd.getFileDescriptor(),fd.getStartOffset(),fd.getLength());
-   }
-   local.setSurface(surface);local.setLooping(true);local.setVolume(0f,0f);
-   local.setOnVideoSizeChangedListener((m,x,y)->{if(m==player&&x>0&&y>0){vw=x;vh=y;crop();}});
-   local.setOnPreparedListener(m->{if(m!=player)return;prepared=true;crop();if(visible&&getWindowVisibility()==VISIBLE&&isShown()){try{m.start();if(!ValueAnimator.areAnimatorsEnabled())postDelayed(()->{if(m==player)try{m.pause();}catch(Exception ignored){}},140);}catch(Exception ignored){}}});
-   local.setOnErrorListener((m,what,extra)->{if(m==player)release();return true;});
-   local.prepareAsync();
-  }catch(Throwable ignored){release();}
-  crop();
- }
- private void crop(){
-  int w=texture.getWidth(),h=texture.getHeight();
-  if(w<=0||h<=0||vw<=0||vh<=0)return;
-  float source=(float)vw/vh,target=(float)w/h;
-  float sx=source>target?source/target:1f;
-  float sy=source<target?target/source:1f;
-  Matrix matrix=new Matrix();
-  // Keep the upper portrait (eyes) visible in the wide hero.
-  matrix.setScale(sx,sy,w*.5f,h*.37f);texture.setTransform(matrix);
- }
+ private final TextureView texture;private final ImageView photo;
+ private MediaPlayer player;private Surface surface;private ImageView glass;
+ private boolean prepared,visible=true;private long lastSample;private int vw=144,vh=256,generation;private Uri uri;private String kind="";
+ LiveAnime(Context c){super(c);setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff090c1c,0xff142c55,0xff050710}));
+ photo=new ImageView(c);photo.setScaleType(ImageView.ScaleType.CENTER_CROP);addView(photo,new FrameLayout.LayoutParams(-1,-1));
+ texture=new TextureView(c);texture.setOpaque(false);texture.setSurfaceTextureListener(this);addView(texture,new FrameLayout.LayoutParams(-1,-1));
+ setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);}
+ void bindGlass(ImageView image){glass=image;if(Build.VERSION.SDK_INT>=31)try{float r=11*getResources().getDisplayMetrics().density;image.setRenderEffect(RenderEffect.createBlurEffect(r,r,Shader.TileMode.CLAMP));}catch(Throwable ignored){}}
+ void setTheme(Uri newUri,String type){uri=newUri;kind=type;int g=++generation;release();photo.setImageDrawable(null);if(glass!=null)glass.setImageDrawable(null);
+ if(uri!=null&&"photo".equals(kind)){
+ texture.setVisibility(GONE);photo.setVisibility(VISIBLE);
+ new Thread(()->{try{Bitmap b=ImageDecoder.decodeBitmap(ImageDecoder.createSource(getContext().getContentResolver(),newUri),(d,i,s)->{
+ int w=i.getSize().getWidth(),h=i.getSize().getHeight();float f=Math.min(1f,2200f/Math.max(w,h));d.setTargetSize(Math.max(1,(int)(w*f)),Math.max(1,(int)(h*f)));d.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);});
+ post(()->{if(g==generation&&isAttachedToWindow()){photo.setImageBitmap(b);samplePhoto();}});}catch(Exception ignored){} },"DynamicPhoto").start();
+ }else{photo.setVisibility(GONE);texture.setVisibility(VISIBLE);if(texture.isAvailable())open(texture.getSurfaceTexture());}}
+ @Override public void onSurfaceTextureAvailable(SurfaceTexture t,int w,int h){if(!"photo".equals(kind))open(t);}
+ private void open(SurfaceTexture t){if(t==null)return;release();surface=new Surface(t);
+ try{player=new MediaPlayer();final MediaPlayer local=player;
+ if(uri!=null&&"video".equals(kind))local.setDataSource(getContext(),uri);
+ else{Context module=getContext().getPackageName().equals("com.s23hype.dynamicsettings")?getContext():getContext().createPackageContext("com.s23hype.dynamicsettings",0);
+ try(AssetFileDescriptor fd=module.getAssets().openFd("anime_loop.mp4")){local.setDataSource(fd.getFileDescriptor(),fd.getStartOffset(),fd.getLength());}}
+ local.setSurface(surface);local.setLooping(true);local.setVolume(0,0);
+ local.setOnVideoSizeChangedListener((m,x,y)->{if(m==player&&x>0&&y>0){vw=x;vh=y;crop();}});
+ local.setOnPreparedListener(m->{if(m!=player)return;if(uri!=null&&(m.getDuration()<=0||m.getDuration()>600000)){release();return;}prepared=true;crop();updatePlayback();});
+ local.setOnErrorListener((m,w,e)->{if(m==player)release();return true;});local.prepareAsync();
+ }catch(Exception ignored){release();}}
+ private void crop(){int w=texture.getWidth(),h=texture.getHeight();if(w<=0||h<=0||vw<=0||vh<=0)return;float src=(float)vw/vh,dst=(float)w/h;Matrix m=new Matrix();m.setScale(Math.max(1,src/dst),Math.max(1,dst/src),w*.5f,h*.5f);texture.setTransform(m);}
  @Override public void onSurfaceTextureSizeChanged(SurfaceTexture t,int w,int h){crop();}
  @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture t){release();return true;}
- @Override public void onSurfaceTextureUpdated(SurfaceTexture t){
-  long now=SystemClock.uptimeMillis();
-  if(glass==null||!visible||now-lastSample<220||!isShown())return;
-  lastSample=now;
-  try{
-   // Low-resolution local video sample for the frosted glass only.
-   Bitmap full=texture.getBitmap(96,96);
-   if(full!=null){
-    Bitmap band=Bitmap.createBitmap(full,0,72,96,24);
-    glass.setImageBitmap(band);
-    if(band!=full)full.recycle();
-   }
-  }catch(Throwable ignored){}
- }
- @Override public void onVisibilityAggregated(boolean isVisible){
-  super.onVisibilityAggregated(isVisible);visible=isVisible;
-  updatePlayback();
- }
- @Override protected void onWindowVisibilityChanged(int visibility){
-  super.onWindowVisibilityChanged(visibility);updatePlayback();
- }
- private void updatePlayback(){
-  if(player==null||!prepared)return;
-  try{
-   boolean play=visible&&getWindowVisibility()==VISIBLE&&isShown()&&ValueAnimator.areAnimatorsEnabled();
-   if(play&&!player.isPlaying())player.start();
-   else if(!play&&player.isPlaying())player.pause();
-  }catch(Throwable ignored){}
- }
- @Override protected void onDetachedFromWindow(){release();if(glass!=null){glass.setImageDrawable(null);glass=null;}super.onDetachedFromWindow();}
- private void release(){
-  prepared=false;
-  if(player!=null){try{player.release();}catch(Throwable ignored){}player=null;}
-  if(surface!=null){try{surface.release();}catch(Throwable ignored){}surface=null;}
- }
+ @Override public void onSurfaceTextureUpdated(SurfaceTexture t){long now=SystemClock.uptimeMillis();if(glass==null||!visible||now-lastSample<250||!isShown())return;lastSample=now;try{Bitmap b=texture.getBitmap(96,160);if(b!=null)sample(b);}catch(Exception ignored){}}
+ private void samplePhoto(){if(glass==null||photo.getWidth()<=0||photo.getHeight()<=0)return;try{Bitmap b=Bitmap.createBitmap(96,160,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.scale(96f/photo.getWidth(),160f/photo.getHeight());photo.draw(c);sample(b);}catch(Exception ignored){}}
+ private void sample(Bitmap b){if(glass==null)return;int[] p=new int[2],q=new int[2];getLocationOnScreen(p);glass.getLocationOnScreen(q);int y=Math.max(0,Math.min(b.getHeight()-1,(q[1]-p[1])*b.getHeight()/Math.max(1,getHeight())));int h=Math.max(1,Math.min(b.getHeight()-y,glass.getHeight()*b.getHeight()/Math.max(1,getHeight())));Bitmap band=Bitmap.createBitmap(b,0,y,b.getWidth(),h);glass.setImageBitmap(band);}
+ @Override public void onVisibilityAggregated(boolean v){super.onVisibilityAggregated(v);visible=v;updatePlayback();}
+ @Override protected void onWindowVisibilityChanged(int v){super.onWindowVisibilityChanged(v);updatePlayback();}
+ private void updatePlayback(){if(player==null||!prepared)return;try{boolean play=visible&&isShown()&&getWindowVisibility()==VISIBLE&&ValueAnimator.areAnimatorsEnabled();if(play&&!player.isPlaying())player.start();else if(!play&&player.isPlaying())player.pause();}catch(Exception ignored){}}
+ @Override protected void onDetachedFromWindow(){generation++;release();if(glass!=null)glass.setImageDrawable(null);photo.setImageDrawable(null);super.onDetachedFromWindow();}
+ private void release(){prepared=false;if(player!=null){try{player.release();}catch(Exception ignored){}player=null;}if(surface!=null){try{surface.release();}catch(Exception ignored){}surface=null;}}
 }

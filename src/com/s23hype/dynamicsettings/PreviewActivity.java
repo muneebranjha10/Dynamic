@@ -1,16 +1,11 @@
 package com.s23hype.dynamicsettings;
-import android.app.Activity;
-import android.os.Bundle;
-import android.content.res.Configuration;
-import android.view.View;
+import android.app.Activity;import android.os.Bundle;import android.content.Intent;import android.view.View;
 public final class PreviewActivity extends Activity {
- @Override public void onCreate(Bundle state){
-  boolean dark=(getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
-  setTheme(dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
-  super.onCreate(state);
-  IslandPage page=new IslandPage(this,()->finish());
-  getWindow().setStatusBarColor(page.bg);getWindow().setNavigationBarColor(page.bg);
-  getWindow().getDecorView().setSystemUiVisibility(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
-  setContentView(page.view());
- }
+ private IslandPage page;
+ @Override public void onCreate(Bundle state){super.onCreate(state);page=new IslandPage(this,()->finish());
+ getWindow().setStatusBarColor(0);getWindow().setNavigationBarColor(0);
+ if(android.os.Build.VERSION.SDK_INT>=30){getWindow().setDecorFitsSystemWindows(false);android.view.WindowInsetsController ic=getWindow().getInsetsController();if(ic!=null)ic.setSystemBarsAppearance(0,24);}
+ else getWindow().getDecorView().setSystemUiVisibility(0);
+ setContentView(page.view());}
+ @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(page!=null)page.result(request,result,data);}
 }

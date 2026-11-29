@@ -18,7 +18,7 @@ public final class IslandPage {
  private final Context c;private final Runnable back;private final SharedPreferences prefs;
  final boolean dark;final int bg,surface,primary,secondary,accent;
  private boolean always;private Phone classic,active;private GlassRail rail;private IslandSwitch toggle;
- private View previews;private ValueAnimator blur;private int blurStep=-1;
+ private View previews;private LiveAnime anime;private TextView themeLabel;private int selectionGeneration;private boolean picking;static final int PICK_THEME=0x6d23;private ValueAnimator blur;private int blurStep=-1;
  private final Object[] effects=new Object[9];
  IslandPage(Context context,Runnable exit){
   c=context;back=exit;dark=(c.getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
@@ -36,29 +36,29 @@ public final class IslandPage {
  private View backButton(){
   View v=new View(c){
    final Paint p=new Paint(3);
-   @Override protected void onDraw(Canvas cv){p.setColor(primary);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);
+   @Override protected void onDraw(Canvas cv){p.setColor(Color.WHITE);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);
     float x=getWidth()/2f,y=getHeight()/2f;Path q=new Path();q.moveTo(x+dp(4),y-dp(7));q.lineTo(x-dp(4),y);q.lineTo(x+dp(4),y+dp(7));cv.drawPath(q,p);}
   };v.setBackground(ripple(Color.TRANSPARENT,24));v.setContentDescription("Navigate up");v.setFocusable(true);v.setOnClickListener(a->back.run());return v;
  }
  private LinearLayout toolbar(TextView label){
-  LinearLayout bar=new LinearLayout(c);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(8),0,dp(16),0);bar.setBackgroundColor(bg);
+  LinearLayout bar=new LinearLayout(c);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(8),0,dp(16),0);bar.setBackgroundColor(0x4d000000);
   bar.addView(backButton(),new LinearLayout.LayoutParams(dp(48),dp(48)));if(label!=null)bar.addView(label,new LinearLayout.LayoutParams(0,-1,1));return bar;
  }
  View view(){
   FrameLayout base=new FrameLayout(c);base.setBackgroundColor(bg);
-  ScrollView scroll=new ScrollView(c);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);base.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
+  anime=new LiveAnime(c);base.addView(anime,new FrameLayout.LayoutParams(-1,-1));
+  View shade=new View(c);shade.setBackground(gradient(new int[]{0x65000000,0x25000000,0x60000000,0xb3000000},0));base.addView(shade,new FrameLayout.LayoutParams(-1,-1));
+  FrameLayout foreground=new FrameLayout(c);base.addView(foreground,new FrameLayout.LayoutParams(-1,-1));
+  if(Build.VERSION.SDK_INT>=30){base.setOnApplyWindowInsetsListener((v,i)->{android.graphics.Insets in=i.getInsets(android.view.WindowInsets.Type.systemBars()|android.view.WindowInsets.Type.displayCutout());foreground.setPadding(in.left,in.top,in.right,in.bottom);return i;});base.requestApplyInsets();}
+  ScrollView scroll=new ScrollView(c);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);foreground.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
   LinearLayout body=column();body.setPadding(0,0,0,dp(26));scroll.addView(body,new ScrollView.LayoutParams(-1,-2));
-  TextView title=text("Dynamic Island",31,primary);title.setGravity(Gravity.CENTER);title.setTypeface(title.getTypeface(),Typeface.BOLD);body.addView(title,new LinearLayout.LayoutParams(-1,dp(96)));
-  body.addView(toolbar(null),new LinearLayout.LayoutParams(-1,dp(50)));
+  TextView title=text("Dynamic Island",30,Color.WHITE);title.setGravity(Gravity.CENTER);title.setTypeface(title.getTypeface(),Typeface.BOLD);body.addView(toolbar(null),new LinearLayout.LayoutParams(-1,dp(50)));
+  body.addView(title,new LinearLayout.LayoutParams(-1,dp(88)));
   LinearLayout inner=column();inner.setPadding(dp(14),0,dp(14),0);body.addView(inner,new LinearLayout.LayoutParams(-1,-2));
 
-  // The video sits behind the clean silhouettes and glass mode selector.
-  FrameLayout hero=new FrameLayout(c);hero.setBackground(round(0xff080b16,28));hero.setClipToOutline(true);inner.addView(hero,new LinearLayout.LayoutParams(-1,dp(356)));
-  LiveAnime anime=new LiveAnime(c);hero.addView(anime,new FrameLayout.LayoutParams(-1,-1));
-  View shade=new View(c);shade.setBackground(gradient(new int[]{0x00000000,0x20020918,0x98030715,0xd9050916},0));hero.addView(shade,new FrameLayout.LayoutParams(-1,-1));
-  TextView credit=text("KusArt",10,0xc7ffffff);FrameLayout.LayoutParams creditLp=new FrameLayout.LayoutParams(-2,dp(20),Gravity.TOP|Gravity.END);creditLp.setMargins(0,dp(8),dp(12),0);hero.addView(credit,creditLp);
-  LinearLayout controls=column();controls.setPadding(dp(18),0,dp(18),dp(14));FrameLayout.LayoutParams ctl=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM);hero.addView(controls,ctl);
-  LinearLayout phones=new LinearLayout(c);phones.setGravity(Gravity.CENTER);previews=phones;controls.addView(phones,new LinearLayout.LayoutParams(-1,dp(196)));
+  space(inner,38);
+  LinearLayout controls=column();controls.setPadding(dp(10),0,dp(10),dp(8));inner.addView(controls,new LinearLayout.LayoutParams(-1,-2));
+  LinearLayout phones=new LinearLayout(c);phones.setGravity(Gravity.CENTER);previews=phones;controls.addView(phones,new LinearLayout.LayoutParams(-1,dp(208)));
   classic=new Phone(false);active=new Phone(true);
   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-1,1);p.setMarginEnd(dp(12));phones.addView(classic,p);
   p=new LinearLayout.LayoutParams(0,-1,1);p.setMarginStart(dp(12));phones.addView(active,p);
@@ -67,20 +67,78 @@ public final class IslandPage {
   space(controls,9);
   rail=new GlassRail();controls.addView(rail,new LinearLayout.LayoutParams(-1,dp(52)));anime.bindGlass(rail.backdrop);
   space(inner,18);
-  LinearLayout switchRow=new LinearLayout(c);switchRow.setGravity(Gravity.CENTER_VERTICAL);switchRow.setPadding(dp(21),0,dp(16),0);switchRow.setBackground(ripple(surface,26));inner.addView(switchRow,new LinearLayout.LayoutParams(-1,dp(70)));
-  TextView label=text("Always-On",17,primary);switchRow.addView(label,new LinearLayout.LayoutParams(0,-1,1));
+  LinearLayout switchRow=new LinearLayout(c);switchRow.setGravity(Gravity.CENTER_VERTICAL);switchRow.setPadding(dp(21),0,dp(16),0);switchRow.setBackground(ripple(0x99303945,26));inner.addView(switchRow,new LinearLayout.LayoutParams(-1,dp(70)));
+  TextView label=text("Always-On",17,Color.WHITE);switchRow.addView(label,new LinearLayout.LayoutParams(0,-1,1));
   toggle=new IslandSwitch();switchRow.addView(toggle,new LinearLayout.LayoutParams(dp(56),dp(48)));switchRow.setOnClickListener(v->choose(!always));
-  space(inner,12);TextView info=text("Keep the island visible when inactive.",13,secondary);info.setPadding(dp(16),0,dp(16),0);inner.addView(info,new LinearLayout.LayoutParams(-1,-2));
+  space(inner,12);TextView info=text("Keep the island visible when inactive.",13,0xffe0e4ee);info.setPadding(dp(16),0,dp(16),0);inner.addView(info,new LinearLayout.LayoutParams(-1,-2));
 
-  TextView compact=text("Dynamic Island",20,primary);compact.setTypeface(compact.getTypeface(),Typeface.BOLD);
-  LinearLayout top=toolbar(compact);top.setVisibility(View.INVISIBLE);top.setAlpha(0);base.addView(top,new FrameLayout.LayoutParams(-1,dp(50),Gravity.TOP));
+  space(inner,20);
+  LinearLayout themeRow=new LinearLayout(c);themeRow.setGravity(Gravity.CENTER_VERTICAL);themeRow.setPadding(dp(20),dp(12),dp(18),dp(12));themeRow.setBackground(ripple(0x99303945,26));inner.addView(themeRow,new LinearLayout.LayoutParams(-1,dp(68)));
+  LinearLayout themeTexts=column();themeTexts.setGravity(Gravity.CENTER_VERTICAL);themeRow.addView(themeTexts,new LinearLayout.LayoutParams(0,-1,1));
+  TextView themeTitle=text("Background theme",17,Color.WHITE);themeTexts.addView(themeTitle);
+  space(themeTexts,5);themeLabel=text("Choose photo or video",13,0xffe0e4ee);themeTexts.addView(themeLabel);
+  TextView next=text("›",24,Color.WHITE);themeRow.addView(next);themeRow.setOnClickListener(v->themeOptions());
+  space(inner,8);TextView limit=text("Videos up to 10 minutes",12,0xffe0e4ee);limit.setPadding(dp(16),0,dp(16),0);inner.addView(limit);
+  TextView compact=text("Dynamic Island",20,Color.WHITE);compact.setTypeface(compact.getTypeface(),Typeface.BOLD);
+  LinearLayout top=toolbar(compact);top.setVisibility(View.INVISIBLE);top.setAlpha(0);foreground.addView(top,new FrameLayout.LayoutParams(-1,dp(50),Gravity.TOP));
   scroll.setOnScrollChangeListener((v,x,y,ox,oy)->{float f=Math.max(0,Math.min(1,(y-dp(55))/(float)dp(40)));top.setVisibility(f>0?View.VISIBLE:View.INVISIBLE);top.setAlpha(f);});
   base.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
    @Override public void onViewAttachedToWindow(View v){}
    @Override public void onViewDetachedFromWindow(View v){if(blur!=null)blur.cancel();clearBlur();}
   });
-  refresh(false);return base;
+  loadTheme();refresh(false);return base;
  }
+ private void loadTheme(){
+  String uri=prefs.getString("background_uri","");String type=prefs.getString("background_type","");
+  anime.setTheme(uri.isEmpty()?null:android.net.Uri.parse(uri),type);
+  themeLabel.setText(uri.isEmpty()?"Default anime":("video".equals(type)?"Custom video":"Custom photo"));
+ }
+ private void themeOptions(){
+  if(!(c instanceof android.app.Activity))return;
+  new android.app.AlertDialog.Builder(c).setTitle("Background theme").setItems(new CharSequence[]{"Choose photo","Choose video","Restore default anime"},(d,which)->{
+   if(which==2){selectionGeneration++;prefs.edit().remove("background_uri").remove("background_type").apply();loadTheme();return;}
+   android.content.Intent i=new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
+   i.addCategory(android.content.Intent.CATEGORY_OPENABLE);i.setType(which==0?"image/*":"video/*");
+   i.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION|android.content.Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+   try{picking=true;((android.app.Activity)c).startActivityForResult(i,PICK_THEME);}catch(Exception ex){picking=false;toast("Gallery is unavailable.");}
+  }).show();
+ }
+ void result(int request,int result,android.content.Intent data){
+  if(request!=PICK_THEME||!picking)return;picking=false;
+  if(result!=android.app.Activity.RESULT_OK||data==null||data.getData()==null)return;
+  final android.net.Uri uri=data.getData();if(!"content".equals(uri.getScheme())){toast("Choose a local gallery item.");return;}
+  final int generation=++selectionGeneration;
+  final android.content.ContentResolver resolver=c.getContentResolver();
+  try{resolver.takePersistableUriPermission(uri,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception e){toast("This provider does not allow permanent access. Choose another item.");return;}
+  themeLabel.setText("Checking media…");
+  new Thread(()->{
+   String kind=null,error=null;
+   try{
+    String mime=resolver.getType(uri);
+    if(mime!=null&&mime.startsWith("image/")){
+     android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(resolver,uri),(decoder,info,source)->{int w=info.getSize().getWidth(),h=info.getSize().getHeight();float s=Math.min(1f,128f/Math.max(w,h));decoder.setTargetSize(Math.max(1,(int)(w*s)),Math.max(1,(int)(h*s)));});
+     kind="photo";
+    }else if(mime!=null&&mime.startsWith("video/")){
+     android.media.MediaMetadataRetriever mmr=new android.media.MediaMetadataRetriever();
+     try{mmr.setDataSource(c,uri);String duration=mmr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION);
+      String hasVideo=mmr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO);
+      long ms=duration==null?-1:Long.parseLong(duration);
+      if(ms>600000L)error="Video must be 10 minutes or shorter.";
+      else if(ms<=0||!"yes".equals(hasVideo))error="Cannot read this video.";
+      else kind="video";
+     }finally{try{mmr.release();}catch(Exception ignored){}}
+    }else error="Choose a supported photo or video.";
+   }catch(Exception e){error="Unable to open this media.";}
+   final String chosen=kind,message=error;
+   ((android.app.Activity)c).runOnUiThread(()->{
+    if(generation!=selectionGeneration||((android.app.Activity)c).isDestroyed())return;
+    if(chosen!=null){prefs.edit().putString("background_uri",uri.toString()).putString("background_type",chosen).apply();}
+    else toast(message==null?"Unable to open media.":message);
+    loadTheme();
+   });
+  },"DynamicThemeCheck").start();
+ }
+ private void toast(String message){Toast.makeText(c,message,Toast.LENGTH_SHORT).show();}
  private void choose(boolean value){if(always==value)return;always=value;prefs.edit().putBoolean("always_on",value).apply();refresh(true);}
  private void refresh(boolean animate){
   classic.select(!always,animate);active.select(always,animate);rail.sync(animate);toggle.sync(animate);
