@@ -34,7 +34,7 @@ jobs:
           javac --release 8 -classpath "$JAR:out/stubs" -d out/classes $(find src -name '*.java')
           jar cf out/classes.jar -C out/classes .
           "$BT/d8" --lib "$JAR" --classpath out/stubs.jar --min-api 28 --output out/dex out/classes.jar
-          "$BT/aapt2" link -I "$JAR" --manifest AndroidManifest.xml -A assets -o out/unsigned.apk
+          "$BT/aapt2" link -I "$JAR" --manifest AndroidManifest.xml -0 mp4 -A assets -o out/unsigned.apk
           (cd out/dex && zip -q -j ../unsigned.apk classes*.dex)
           "$BT/zipalign" -f 4 out/unsigned.apk out/aligned.apk
           keytool -genkeypair -keystore out/debug.jks -storepass android -keypass android -alias androiddebugkey -dname 'CN=Android Debug,O=Android,C=US' -keyalg RSA -keysize 2048 -validity 10000
@@ -48,5 +48,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.5.0 >/dev/null 2>&1 && gh release upload v0.5.0 out/DynamicIsland.apk --clobber && exit 0
-          gh release create v0.5.0 out/DynamicIsland.apk --title 'Dynamic Island UI v0.5.0' --notes 'Native Samsung Settings fragment navigation with GPU defocus only when switching modes. UI-only test; native host requires device verification. Uninstall previous test APK if signature differs.' --prerelease
+          gh release view v0.6.0 >/dev/null 2>&1 && gh release upload v0.6.0 out/DynamicIsland.apk --clobber && exit 0
+          gh release create v0.6.0 out/DynamicIsland.apk --title 'Dynamic Island UI v0.6.0' --notes 'Live muted anime loop from the supplied reference (KusArt), simple phone silhouettes, sliding translucent glass mode selector, GPU preview defocus. UI-only device test. Uninstall previous test APK if signature differs.' --prerelease

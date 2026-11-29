@@ -59,8 +59,9 @@ public final class Hook implements IXposedHookLoadPackage {
   View custom=page.view();custom.setTag(OVERLAY);custom.setClickable(true);custom.setFocusable(true);
   // Keep the original fragment alive so Samsung owns its activity lifecycle.
   // Only hide the views of the explicitly marked secondary page.
-  for(int i=0;i<root.getChildCount();i++)root.getChildAt(i).setVisibility(View.INVISIBLE);
+  int prior=root.getChildCount();
   root.addView(custom,new FrameLayout.LayoutParams(-1,-1));
+  for(int i=0;i<prior;i++)root.getChildAt(i).setVisibility(View.INVISIBLE);
   a.setTitle("Dynamic Island");
   a.getWindow().setStatusBarColor(page.bg);a.getWindow().setNavigationBarColor(page.bg);
   if(android.os.Build.VERSION.SDK_INT>=30){
