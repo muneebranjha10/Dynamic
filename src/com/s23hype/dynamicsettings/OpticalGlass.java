@@ -36,7 +36,7 @@ final class OpticalGlass {
  " float lum=dot(rgb,float3(0.2126,0.7152,0.0722));rgb=mix(float3(lum),rgb,1.10);\n"+
  " rgb*=1.0-tint*(0.48+0.52*lum);\n"+
  " float top=max(0.0,dot(n,normalize(float2(-0.55,-0.83))));float bottom=max(0.0,dot(n,normalize(float2(0.60,0.80))));\n"+
- " float rim=1.0-smoothstep(0.0,1.15*density,z);float inner=exp(-pow((z-edgeDepth*0.29)/max(1.1*density,1.0),2.0));\n"+
+ " float rim=1.0-smoothstep(0.0,1.15*density,z);float ridge=(z-edgeDepth*0.29)/max(1.1*density,1.0);float inner=exp(-ridge*ridge);\n"+
  " float spec=rim*(0.12+top*0.64+bottom*0.15)+inner*top*0.20;\n"+
  " rgb+=float3(spec+bevel*top*0.065+abs(ripple)*0.03);rgb-=float3(bevel*bottom*0.09);\n"+
  " return half4(half3(clamp(rgb,float3(0.0),float3(1.0))),1.0);\n"+
