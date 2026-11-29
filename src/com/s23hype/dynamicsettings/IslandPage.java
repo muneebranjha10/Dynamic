@@ -41,52 +41,67 @@ public final class IslandPage {
   };v.setBackground(ripple(Color.TRANSPARENT,24));v.setContentDescription("Navigate up");v.setFocusable(true);v.setOnClickListener(a->back.run());return v;
  }
  private LinearLayout toolbar(TextView label){
-  LinearLayout bar=new LinearLayout(c);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(8),0,dp(16),0);bar.setBackgroundColor(0x4d000000);
+  LinearLayout bar=new LinearLayout(c);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(8),0,dp(16),0);bar.setBackgroundColor(Color.TRANSPARENT);
   bar.addView(backButton(),new LinearLayout.LayoutParams(dp(48),dp(48)));if(label!=null)bar.addView(label,new LinearLayout.LayoutParams(0,-1,1));return bar;
  }
  View view(){
   FrameLayout base=new FrameLayout(c);base.setBackgroundColor(bg);
   anime=new LiveAnime(c);base.addView(anime,new FrameLayout.LayoutParams(-1,-1));
-  View shade=new View(c);shade.setBackground(gradient(new int[]{0x65000000,0x25000000,0x60000000,0xb3000000},0));base.addView(shade,new FrameLayout.LayoutParams(-1,-1));
+  View shade=new View(c);shade.setBackground(gradient(new int[]{0x44000000,0x18000000,0x22000000,0x55000000},0));base.addView(shade,new FrameLayout.LayoutParams(-1,-1));
   FrameLayout foreground=new FrameLayout(c);base.addView(foreground,new FrameLayout.LayoutParams(-1,-1));
   if(Build.VERSION.SDK_INT>=30){base.setOnApplyWindowInsetsListener((v,i)->{android.graphics.Insets in=i.getInsets(android.view.WindowInsets.Type.systemBars()|android.view.WindowInsets.Type.displayCutout());foreground.setPadding(in.left,in.top,in.right,in.bottom);return i;});base.requestApplyInsets();}
   ScrollView scroll=new ScrollView(c);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);foreground.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
   LinearLayout body=column();body.setPadding(0,0,0,dp(26));scroll.addView(body,new ScrollView.LayoutParams(-1,-2));
-  TextView title=text("Dynamic Island",30,Color.WHITE);title.setGravity(Gravity.CENTER);title.setTypeface(title.getTypeface(),Typeface.BOLD);body.addView(toolbar(null),new LinearLayout.LayoutParams(-1,dp(50)));
-  body.addView(title,new LinearLayout.LayoutParams(-1,dp(88)));
-  LinearLayout inner=column();inner.setPadding(dp(14),0,dp(14),0);body.addView(inner,new LinearLayout.LayoutParams(-1,-2));
-
-  space(inner,38);
-  LinearLayout controls=column();controls.setPadding(dp(10),0,dp(10),dp(8));inner.addView(controls,new LinearLayout.LayoutParams(-1,-2));
-  LinearLayout phones=new LinearLayout(c);phones.setGravity(Gravity.CENTER);previews=phones;controls.addView(phones,new LinearLayout.LayoutParams(-1,dp(208)));
+  final boolean landscape=c.getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE;
+  TextView title=text("Dynamic Island",landscape?23:30,Color.WHITE);title.setGravity(Gravity.CENTER);title.setTypeface(title.getTypeface(),Typeface.NORMAL);
+  title.setShadowLayer(dp(3),0,dp(1),0x99000000);
+  if(landscape){
+   FrameLayout heading=new FrameLayout(c);heading.addView(title,new FrameLayout.LayoutParams(-1,-1));heading.addView(backButton(),new FrameLayout.LayoutParams(dp(48),-1,Gravity.START));body.addView(heading,new LinearLayout.LayoutParams(-1,dp(48)));
+  }else{
+   body.addView(toolbar(null),new LinearLayout.LayoutParams(-1,dp(48)));
+   body.addView(title,new LinearLayout.LayoutParams(-1,dp(72)));
+  }
+  LinearLayout inner=new LinearLayout(c);inner.setOrientation(landscape?LinearLayout.HORIZONTAL:LinearLayout.VERTICAL);inner.setGravity(Gravity.CENTER_VERTICAL);
+  inner.setPadding(dp(landscape?24:20),dp(landscape?4:22),dp(landscape?24:20),dp(12));body.addView(inner,new LinearLayout.LayoutParams(-1,-2));
+  LinearLayout controls=column(),settings=column();
+  if(landscape){
+   LinearLayout.LayoutParams l=new LinearLayout.LayoutParams(0,-2,1.15f);l.setMarginEnd(dp(24));inner.addView(controls,l);inner.addView(settings,new LinearLayout.LayoutParams(0,-2,1f));
+  }else{inner.addView(controls,new LinearLayout.LayoutParams(-1,-2));space(inner,24);inner.addView(settings,new LinearLayout.LayoutParams(-1,-2));}
+  LinearLayout phones=new LinearLayout(c);phones.setGravity(Gravity.CENTER);previews=phones;
+  int previewHeight=landscape?Math.max(96,Math.min(152,c.getResources().getConfiguration().screenHeightDp-138)):224;
+  controls.addView(phones,new LinearLayout.LayoutParams(-1,dp(previewHeight)));
   classic=new Phone(false);active=new Phone(true);
-  LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-1,1);p.setMarginEnd(dp(12));phones.addView(classic,p);
-  p=new LinearLayout.LayoutParams(0,-1,1);p.setMarginStart(dp(12));phones.addView(active,p);
+  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);lp.setMarginEnd(dp(8));phones.addView(classic,lp);
+  lp=new LinearLayout.LayoutParams(0,-1,1);lp.setMarginStart(dp(8));phones.addView(active,lp);
   classic.setContentDescription("Classic preview");active.setContentDescription("Always-On preview");
   classic.setOnClickListener(v->choose(false));active.setOnClickListener(v->choose(true));classic.setFocusable(true);active.setFocusable(true);
-  space(controls,9);
-  rail=new GlassRail();controls.addView(rail,new LinearLayout.LayoutParams(-1,dp(52)));anime.bindGlass(rail.backdrop);
-  space(inner,18);
-  LinearLayout switchRow=new LinearLayout(c);switchRow.setGravity(Gravity.CENTER_VERTICAL);switchRow.setPadding(dp(21),0,dp(16),0);switchRow.setBackground(ripple(0x99303945,26));inner.addView(switchRow,new LinearLayout.LayoutParams(-1,dp(70)));
-  TextView label=text("Always-On",17,Color.WHITE);switchRow.addView(label,new LinearLayout.LayoutParams(0,-1,1));
-  toggle=new IslandSwitch();switchRow.addView(toggle,new LinearLayout.LayoutParams(dp(56),dp(48)));switchRow.setOnClickListener(v->choose(!always));
-  space(inner,12);TextView info=text("Keep the island visible when inactive.",13,0xffe0e4ee);info.setPadding(dp(16),0,dp(16),0);inner.addView(info,new LinearLayout.LayoutParams(-1,-2));
+  anime.bindGlass(classic.frost);anime.bindGlass(active.frost);
+  space(controls,10);rail=new GlassRail();controls.addView(rail,new LinearLayout.LayoutParams(-1,dp(48)));anime.bindGlass(rail.backdrop);
 
-  space(inner,20);
-  LinearLayout themeRow=new LinearLayout(c);themeRow.setGravity(Gravity.CENTER_VERTICAL);themeRow.setPadding(dp(20),dp(12),dp(18),dp(12));themeRow.setBackground(ripple(0x99303945,26));inner.addView(themeRow,new LinearLayout.LayoutParams(-1,dp(68)));
+  LinearLayout switchRow=new LinearLayout(c);switchRow.setGravity(Gravity.CENTER_VERTICAL);switchRow.setPadding(dp(18),0,dp(15),0);
+  settings.addView(glassCard(switchRow,()->choose(!always)),new LinearLayout.LayoutParams(-1,dp(landscape?56:68)));
+  TextView label=text("Always-On",16,Color.WHITE);switchRow.addView(label,new LinearLayout.LayoutParams(0,-1,1));
+  toggle=new IslandSwitch();switchRow.addView(toggle,new LinearLayout.LayoutParams(dp(54),dp(48)));
+  space(settings,8);TextView info=text("Keep the island visible when inactive.",12,0xfff1f3fa);info.setShadowLayer(dp(2),0,dp(1),0xaa000000);info.setPadding(dp(12),0,dp(12),0);settings.addView(info,new LinearLayout.LayoutParams(-1,-2));
+  space(settings,landscape?12:20);
+  LinearLayout themeRow=new LinearLayout(c);themeRow.setGravity(Gravity.CENTER_VERTICAL);themeRow.setPadding(dp(18),dp(8),dp(16),dp(8));
+  settings.addView(glassCard(themeRow,()->themeOptions()),new LinearLayout.LayoutParams(-1,dp(landscape?60:70)));
   LinearLayout themeTexts=column();themeTexts.setGravity(Gravity.CENTER_VERTICAL);themeRow.addView(themeTexts,new LinearLayout.LayoutParams(0,-1,1));
-  TextView themeTitle=text("Background theme",17,Color.WHITE);themeTexts.addView(themeTitle);
-  space(themeTexts,5);themeLabel=text("Choose photo or video",13,0xffe0e4ee);themeTexts.addView(themeLabel);
-  TextView next=text("›",24,Color.WHITE);themeRow.addView(next);themeRow.setOnClickListener(v->themeOptions());
-  space(inner,8);TextView limit=text("Videos up to 10 minutes",12,0xffe0e4ee);limit.setPadding(dp(16),0,dp(16),0);inner.addView(limit);
-  TextView compact=text("Dynamic Island",20,Color.WHITE);compact.setTypeface(compact.getTypeface(),Typeface.BOLD);
-  LinearLayout top=toolbar(compact);top.setVisibility(View.INVISIBLE);top.setAlpha(0);foreground.addView(top,new FrameLayout.LayoutParams(-1,dp(50),Gravity.TOP));
-  scroll.setOnScrollChangeListener((v,x,y,ox,oy)->{float f=Math.max(0,Math.min(1,(y-dp(55))/(float)dp(40)));top.setVisibility(f>0?View.VISIBLE:View.INVISIBLE);top.setAlpha(f);});
+  themeTexts.addView(text("Background theme",16,Color.WHITE));space(themeTexts,4);themeLabel=text("Choose photo or video",12,0xffe0e4ee);themeTexts.addView(themeLabel);
+  TextView next=text("›",24,Color.WHITE);themeRow.addView(next);
+  space(settings,8);TextView limit=text("Videos up to 10 minutes",12,0xfff1f3fa);limit.setPadding(dp(12),0,dp(12),0);limit.setShadowLayer(dp(2),0,dp(1),0xaa000000);settings.addView(limit,new LinearLayout.LayoutParams(-1,-2));
+  scroll.setOnScrollChangeListener((v,x,y,ox,oy)->anime.refreshGlass());
   base.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
    @Override public void onViewAttachedToWindow(View v){}
    @Override public void onViewDetachedFromWindow(View v){if(blur!=null)blur.cancel();clearBlur();}
   });
   loadTheme();refresh(false);return base;
+ }
+ private FrameLayout glassCard(View content,Runnable action){
+  FrameLayout card=new FrameLayout(c);card.setBackground(round(0x14000000,24));card.setClipToOutline(true);
+  ImageView sample=new ImageView(c);sample.setScaleType(ImageView.ScaleType.FIT_XY);card.addView(sample,new FrameLayout.LayoutParams(-1,-1));anime.bindGlass(sample);
+  View sheen=new View(c);GradientDrawable g=gradient(new int[]{0x40ffffff,0x18000000,0x38000000},24);g.setStroke(Math.max(1,dp(.7f)),0x60ffffff);sheen.setBackground(g);card.addView(sheen,new FrameLayout.LayoutParams(-1,-1));
+  card.addView(content,new FrameLayout.LayoutParams(-1,-1));content.setOnClickListener(v->action.run());content.setForeground(ripple(Color.TRANSPARENT,24));return card;
  }
  private void loadTheme(){
   String uri=prefs.getString("background_uri","");String type=prefs.getString("background_type","");
@@ -161,10 +176,10 @@ public final class IslandPage {
  private final class GlassRail extends FrameLayout {
   final ImageView backdrop;final View pill;final TextView left,right;float position=always?1f:0f;ValueAnimator anim;
   GlassRail(){
-   super(c);setBackground(round(0x663b5477,26));setClipToOutline(true);
-   backdrop=new ImageView(c);backdrop.setScaleType(ImageView.ScaleType.FIT_XY);backdrop.setAlpha(.76f);addView(backdrop,new FrameLayout.LayoutParams(-1,-1));
-   View frost=new View(c);GradientDrawable frostBg=gradient(new int[]{0x655b779d,0x42304767,0x6012223c},26);frostBg.setStroke(dp(1),0x55d1e5ff);frost.setBackground(frostBg);addView(frost,new FrameLayout.LayoutParams(-1,-1));
-   pill=new View(c);GradientDrawable highlight=gradient(new int[]{0x9ee1edff,0x6c95baff,0x4b517bd0},22);highlight.setStroke(dp(1),0xc2d6e9ff);pill.setBackground(highlight);addView(pill,new FrameLayout.LayoutParams(0,-1));
+   super(c);setBackground(round(0x18000000,26));setClipToOutline(true);
+   backdrop=new ImageView(c);backdrop.setScaleType(ImageView.ScaleType.FIT_XY);backdrop.setAlpha(.90f);addView(backdrop,new FrameLayout.LayoutParams(-1,-1));
+   View frost=new View(c);GradientDrawable frostBg=gradient(new int[]{0x30ffffff,0x18000000,0x40000000},26);frostBg.setStroke(dp(1),0x55d1e5ff);frost.setBackground(frostBg);addView(frost,new FrameLayout.LayoutParams(-1,-1));
+   pill=new View(c);GradientDrawable highlight=gradient(new int[]{0x75ffffff,0x28ffffff,0x36ffffff},22);highlight.setStroke(dp(1),0xaaffffff);pill.setBackground(highlight);addView(pill,new FrameLayout.LayoutParams(0,-1));
    LinearLayout labels=new LinearLayout(c);labels.setGravity(Gravity.CENTER_VERTICAL);addView(labels,new FrameLayout.LayoutParams(-1,-1));
    left=text("Classic",15,Color.WHITE);right=text("Always-On",15,Color.WHITE);
    left.setGravity(Gravity.CENTER);right.setGravity(Gravity.CENTER);left.setTypeface(left.getTypeface(),Typeface.BOLD);right.setTypeface(right.getTypeface(),Typeface.BOLD);
@@ -192,21 +207,22 @@ public final class IslandPage {
   @Override public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo i){super.onInitializeAccessibilityNodeInfo(i);i.setClassName("android.widget.Switch");i.setCheckable(true);i.setChecked(always);}
   @Override protected void onDetachedFromWindow(){if(anim!=null)anim.cancel();super.onDetachedFromWindow();}
  }
- private final class Phone extends View {
-  final Paint p=new Paint(3);final boolean pill;float selection=0;ValueAnimator anim;
-  Phone(boolean pill){super(c);this.pill=pill;}
+ private final class Phone extends FrameLayout {
+  final Paint p=new Paint(3);final boolean pill;float selection=0;ValueAnimator anim;final ImageView frost;
+  Phone(boolean pill){super(c);this.pill=pill;setWillNotDraw(false);frost=new ImageView(c);frost.setScaleType(ImageView.ScaleType.FIT_XY);frost.setBackground(round(0x12000000,18));frost.setClipToOutline(true);addView(frost,new FrameLayout.LayoutParams(0,0,Gravity.CENTER));}
+  @Override protected void onSizeChanged(int w,int h,int ow,int oh){super.onSizeChanged(w,h,ow,oh);float s=Math.min((w-dp(8))/104f,(h-dp(6))/192f);if(s<=0)return;FrameLayout.LayoutParams lp=(FrameLayout.LayoutParams)frost.getLayoutParams();lp.width=Math.max(1,Math.round(97*s));lp.height=Math.max(1,Math.round(185*s));frost.setLayoutParams(lp);}
   void select(boolean selected,boolean animate){setSelected(selected);if(anim!=null)anim.cancel();float end=selected?1:0;
    if(!animate||!ValueAnimator.areAnimatorsEnabled()){selection=end;invalidate();return;}anim=ValueAnimator.ofFloat(selection,end);anim.setDuration(390);anim.setInterpolator(new PathInterpolator(.2f,0,.2f,1));anim.addUpdateListener(a->{selection=(float)a.getAnimatedValue();invalidate();});anim.start();}
   void fill(Canvas cv,int color,float l,float t,float r,float b,float rad){p.setShader(null);p.setStyle(Paint.Style.FILL);p.setColor(color);cv.drawRoundRect(new RectF(l,t,r,b),rad,rad,p);}
-  @Override protected void onDraw(Canvas cv){
+  @Override protected void dispatchDraw(Canvas cv){
+   super.dispatchDraw(cv);
    float scale=Math.min((getWidth()-dp(8))/104f,(getHeight()-dp(6))/192f);if(scale<=0)return;
    cv.save();cv.translate((getWidth()-104*scale)/2,(getHeight()-192*scale)/2);cv.scale(scale,scale);
-   // Screenshot-inspired simple edge-to-edge phones. No status bar, clock, apps or navigation icons.
-   fill(cv,0xff464c59,0,0,104,192,20);fill(cv,0xff080a10,1.5f,1.5f,102.5f,190.5f,18.5f);
    RectF screen=new RectF(3.5f,3.5f,100.5f,188.5f);
-   p.setShader(new LinearGradient(0,0,15,192,new int[]{0xff4598e7,0xff326eae,0xff15385f},new float[]{0,.48f,1},Shader.TileMode.CLAMP));p.setStyle(Paint.Style.FILL);cv.drawRoundRect(screen,16,16,p);p.setShader(null);
-   p.setColor(Color.argb(Math.round(26+selection*38),216,237,255));p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(.8f);cv.drawRoundRect(new RectF(4,4,100,188),15.5f,15.5f,p);
-   if(selection>.01f){p.setColor(Color.argb(Math.round(195*selection),127,191,255));p.setStrokeWidth(1.4f);cv.drawRoundRect(new RectF(.7f,.7f,103.3f,191.3f),19.3f,19.3f,p);}
+   p.setShader(new LinearGradient(0,0,104,192,new int[]{0x46ffffff,0x09ffffff,0x25000000},new float[]{0,.48f,1},Shader.TileMode.CLAMP));p.setStyle(Paint.Style.FILL);cv.drawRoundRect(screen,16,16,p);p.setShader(null);
+   p.setColor(0x80ffffff);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.2f);cv.drawRoundRect(new RectF(2,2,102,190),18,18,p);
+   p.setColor(0x55ffffff);p.setStrokeWidth(.6f);cv.drawRoundRect(new RectF(4,4,100,188),16,16,p);
+   if(selection>.01f){p.setColor(Color.argb(Math.round(220*selection),210,235,255));p.setStrokeWidth(1.8f);cv.drawRoundRect(new RectF(.7f,.7f,103.3f,191.3f),19.3f,19.3f,p);}
    p.setStyle(Paint.Style.FILL);
    if(pill)fill(cv,0xff030508,34,12,70,23,5.5f);
    else{p.setColor(0xff030508);cv.drawCircle(52,15,3.2f,p);}
