@@ -26,7 +26,7 @@ final class LiveAnime extends FrameLayout implements TextureView.SurfaceTextureL
  void moveGlass(ImageView image){if(lastFrame!=null&&!lastFrame.isRecycled())sampleOne(lastFrame,image);}
  private final Runnable resample=()->refreshGlass();
  private void scheduleGlass(){removeCallbacks(resample);post(resample);}
- void refreshGlass(){if(!isAttachedToWindow())return;if("photo".equals(kind))samplePhoto();else if(texture.isAvailable())try{Bitmap b=texture.getBitmap(240,240);if(b!=null)sample(b);}catch(Exception ignored){}}
+ void refreshGlass(){if(!isAttachedToWindow())return;if("photo".equals(kind))samplePhoto();else if(texture.isAvailable())try{Bitmap b=texture.getBitmap(sampleW(),sampleH());if(b!=null)sample(b);}catch(Exception ignored){}}
  void setTheme(Uri newUri,String type){uri=newUri;kind=type;int g=++generation;release();lastFrame=null;photo.setImageDrawable(null);for(ImageView v:glasses)v.setImageDrawable(null);
  if(uri!=null&&"photo".equals(kind)){
  texture.setVisibility(GONE);photo.setVisibility(VISIBLE);
@@ -48,8 +48,10 @@ final class LiveAnime extends FrameLayout implements TextureView.SurfaceTextureL
  private void crop(){int w=texture.getWidth(),h=texture.getHeight();if(w<=0||h<=0||vw<=0||vh<=0)return;float src=(float)vw/vh,dst=(float)w/h;Matrix m=new Matrix();m.setScale(Math.max(1,src/dst),Math.max(1,dst/src),w*.5f,h*.5f);texture.setTransform(m);}
  @Override public void onSurfaceTextureSizeChanged(SurfaceTexture t,int w,int h){crop();}
  @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture t){release();return true;}
- @Override public void onSurfaceTextureUpdated(SurfaceTexture t){long now=SystemClock.uptimeMillis();if(glasses.isEmpty()||!visible||now-lastSample<66||!isShown())return;lastSample=now;try{Bitmap b=texture.getBitmap(240,240);if(b!=null)sample(b);}catch(Exception ignored){}}
- private void samplePhoto(){if(glasses.isEmpty()||photo.getWidth()<=0||photo.getHeight()<=0)return;try{Bitmap b=Bitmap.createBitmap(240,240,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.scale(240f/photo.getWidth(),240f/photo.getHeight());photo.draw(c);sample(b);}catch(Exception ignored){}}
+ @Override public void onSurfaceTextureUpdated(SurfaceTexture t){long now=SystemClock.uptimeMillis();if(glasses.isEmpty()||!visible||now-lastSample<48||!isShown())return;lastSample=now;try{Bitmap b=texture.getBitmap(sampleW(),sampleH());if(b!=null)sample(b);}catch(Exception ignored){}}
+ private int sampleW(){return Math.max(1,Math.round(640f*getWidth()/Math.max(1,Math.max(getWidth(),getHeight()))));}
+ private int sampleH(){return Math.max(1,Math.round(640f*getHeight()/Math.max(1,Math.max(getWidth(),getHeight()))));}
+ private void samplePhoto(){if(glasses.isEmpty()||photo.getWidth()<=0||photo.getHeight()<=0)return;try{Bitmap b=Bitmap.createBitmap(sampleW(),sampleH(),Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.scale(b.getWidth()/(float)photo.getWidth(),b.getHeight()/(float)photo.getHeight());photo.draw(c);sample(b);}catch(Exception ignored){}}
  private void sample(Bitmap b){lastFrame=b;for(ImageView glass:glasses)sampleOne(b,glass);}
  private void sampleOne(Bitmap b,ImageView glass){
   if(getWidth()<=0||getHeight()<=0||glass.getWidth()<=0||glass.getHeight()<=0||!glass.isShown())return;
@@ -58,9 +60,12 @@ final class LiveAnime extends FrameLayout implements TextureView.SurfaceTextureL
   int y=Math.max(0,Math.min(b.getHeight()-1,(q[1]-p[1])*b.getHeight()/getHeight()));
   int w=Math.max(1,Math.min(b.getWidth()-x,glass.getWidth()*b.getWidth()/getWidth()));
   int h=Math.max(1,Math.min(b.getHeight()-y,glass.getHeight()*b.getHeight()/getHeight()));
-  Bitmap crop=Bitmap.createBitmap(b,x,y,w,h);glass.setImageBitmap(crop);
   int rgb=b.getPixel(x+w/2,y+h/2);float lum=(.2126f*Color.red(rgb)+.7152f*Color.green(rgb)+.0722f*Color.blue(rgb))/255f;
-  glass.setColorFilter(Color.argb(Math.round(28+lum*75),0,0,0),PorterDuff.Mode.SRC_ATOP);
+  OpticalGlass.Lens lens=lenses.get(glass);
+  if(glass.isHardwareAccelerated()&&lens!=null&&lens.frame(b,q[0]-p[0],q[1]-p[1],glass.getWidth(),glass.getHeight(),getWidth(),getHeight(),.10f+lum*.17f))return;
+  Bitmap crop=Bitmap.createBitmap(b,x,y,w,h);glass.setImageBitmap(crop);
+  glass.setColorFilter(Color.argb(Math.round(22+lum*65),0,0,0),PorterDuff.Mode.SRC_ATOP);
+  if(Build.VERSION.SDK_INT>=31&&glass.getTag()==null){try{float radius=5*getResources().getDisplayMetrics().density;glass.setRenderEffect(RenderEffect.createBlurEffect(radius,radius,Shader.TileMode.CLAMP));glass.setTag("glass-fallback");}catch(Throwable ignored){}}
  }
  @Override public void onVisibilityAggregated(boolean v){super.onVisibilityAggregated(v);visible=v;updatePlayback();}
  @Override protected void onWindowVisibilityChanged(int v){super.onWindowVisibilityChanged(v);updatePlayback();}
